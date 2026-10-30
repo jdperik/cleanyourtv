@@ -196,6 +196,20 @@ On the TV, Launcher settings has a Wallpaper row: pick one picture from the coll
 `wallpaper.jpg`), or None. A pick shows that one picture and stops the rotation until you choose Theme
 default, press Follow theme, or push a theme again.
 
+## Your own banners
+
+Most apps ship a 320×180 banner, which is soft on a 4K panel. A PNG at
+`/sdcard/Android/data/com.gathin.tvhome/files/banners/<package>.png` replaces that app's banner, in the
+dock and the grid, ahead of `app_banners`; make it 16:9, about 1280×720. It is not part of a theme, so
+pushing or resetting a theme leaves it in place. Use art you are entitled to use, and restart Home after
+adding one:
+
+```sh
+adb shell mkdir -p /sdcard/Android/data/com.gathin.tvhome/files/banners
+adb push com.example.app.png /sdcard/Android/data/com.gathin.tvhome/files/banners/
+adb shell am force-stop com.gathin.tvhome
+```
+
 ## Reduced motion
 
 `"reduced_motion": true` keeps the look but calms the movement and draws far fewer frames: the
