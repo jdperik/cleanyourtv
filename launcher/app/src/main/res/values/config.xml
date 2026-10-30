@@ -352,6 +352,7 @@
          ("HW0" for ".../ExternalTvInputService/HW0", from dumpsys tv_input). For a box with no HDMI-CEC, such as
          an IPTV set-top box, that the TV calls standby while it is on. Empty: none. -->
     <string-array name="inputs_always_shown" translatable="false">
+        <item>HW0</item>
     </string-array>
     <!-- Names under every tile, not only the focused one: unfocused names stay dimmed, the focused one is full white.
          With dock_row the band grows down to hold the dock's names too. -->
