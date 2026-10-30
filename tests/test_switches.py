@@ -55,6 +55,9 @@ SCREENSHOT_WANTED = {
     "tile_menu", "top_menu", "vpn_app", "wallpaper", "wallpaper_captions", "wallpaper_dim",
     "wallpaper_moods", "wallpaper_order", "wallpaper_true_color", "wait_storage", "wifi_label_width",
     "wifi_status_color",
+    # bravia-x85l fork: config.xml-only layout keys and the launch cover, not proposed upstream yet.
+    "screen_margin", "dock_bottom_gap", "max_tile_width", "tile_spacing", "header_above_dock", "dock_labels",
+    "top_bar_scale", "launch_cover",
 }
 
 

@@ -210,6 +210,14 @@ A new key needs one there in the same pull request.
 | `clock_glow` | bool | The clock screensaver's coloured glow (`true` by default); `false` leaves the moving clock on plain black, e.g. for an OLED |
 | `glow_style` | string | Shape of the glow behind the focused app, in its colour: `radial` (default) or `horizon`, the colour washing down from the top edge to black; the cinematic shelf keeps its own. Any other value falls back to `radial`; there is no value for "none", so a theme without a glow sets `ambient_glow` and `app_glow` to `false` |
 | `glass_style` | string | Look of the focus highlight: `glass` (default: a translucent slab with a bright top sheen, a crisp rim and a faint outer glow), `rim` (the crisp rim alone, no sheen, fill or glow, for a quiet focus over a wallpaper) or `halo` (the rim with a lighter outer glow). Any other value falls back to `glass` |
+| `screen_margin` | int | config.xml only: the side gap of the whole screen, in dp (default 56) |
+| `dock_bottom_gap` | int | config.xml only: the room kept under the dock row, in dp (default 30) |
+| `max_tile_width` | int | config.xml only: the widest a tile grows to fill its column, in dp (default 180) |
+| `tile_spacing` | int | config.xml only: above 0, the columns narrow to the tile plus this gap in dp and the dock and grid are centred (default 0) |
+| `header_above_dock` | bool | config.xml only: the greeting, clock and date above the dock instead of the focused app's name; the top bar keeps its buttons |
+| `dock_labels` | bool | config.xml only: the focused dock tile's name under it, as in the grid |
+| `top_bar_scale` | int | config.xml only: the top bar's buttons at this size, in percent (default 100) |
+| `launch_cover` | int | config.xml only: ms the opening tile holds over an app's first frames, 0 = off; needs `appops set com.gathin.tvhome SYSTEM_ALERT_WINDOW allow` |
 | `cinematic_home` | bool | Cinematic top shelf: the focused dock app's artwork, softened, fills the top of the screen in its colour, with a larger name, "Last opened" (apps opened from Home), dock position dots, a focus glow in the app's colour and a translucent dock band; off by default |
 | `cinematic_dots` | bool | With `cinematic_home`, the dock position dots under the app's name (`true` by default); `false` leaves them out |
 | `cinematic_white_focus` | bool | With `cinematic_home`, the focus highlight stays white on the dock instead of taking the focused app's colour (`false` by default); `app_glow` still colours every tile |
