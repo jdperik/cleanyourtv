@@ -9,16 +9,19 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Outline;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
+import android.util.TypedValue;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -34,6 +37,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -224,6 +228,12 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     /** Packages drawn from their icon and name even when they have a banner (config.xml icon_tiles). */
     private final Set<String> iconTiles;
     private final List<Entry> items = new ArrayList<>();
+    /** config.xml launch_cover: how long the opening cover holds over the app, 0 for none. */
+    private final int launchCoverMs;
+    /** Shipped banner widths by package (see nativeWidth), for the launch cover not to upscale them. */
+    private final Map<String, Integer> bannerPx = new HashMap<>();
+    /** Owner banners (ownBanner) at full size by package: the tile shows a smaller copy, the launch cover this. */
+    private final Map<String, Drawable> fullBanners = new HashMap<>();
 
     AppAdapter(Context ctx, TileListener listener, int dockSize, Config cfg) {
         this.ctx = ctx;
@@ -238,6 +248,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         this.showHomeSettings = cfg.showHomeSettingsShortcut;
         this.showLibrary = LibraryApps.showPill(cfg.appLibrary, cfg.libraryButton, cfg.showLibraryPill);
         this.reducedMotion = cfg.reducedMotion;
+        this.launchCoverMs = ctx.getResources().getInteger(R.integer.launch_cover);
         this.focusOvershoot = cfg.focusOvershoot;
         this.rowsBelowDock = cfg.rowsBelowDock;
         this.dockTitle = cfg.dockTitle;
@@ -304,7 +315,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             Drawable banner = null;
             // uniform_tiles draws the icon, so an app's banner is never loaded. A module card keeps its banner.
             if (!(uniformTiles && card == null)) {
-                banner = bundledBanner(appBanners.get(pkg));
+                banner = ownBanner(pkg);
+                if (banner == null) banner = bundledBanner(appBanners.get(pkg));
                 if (banner == null) banner = iconTiles.contains(pkg) ? iconBanner(ri.loadIcon(pm)) : loadBanner(pm, ri);
             }
             // The icon is only drawn (and sampled for the glow) when there is no banner, so a tile with a
@@ -378,12 +390,51 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 // Keep at least xhdpi detail rather than downsampling artwork before the focus zoom.
                 int density = Math.max(DisplayMetrics.DENSITY_XHIGH, ctx.getResources().getDisplayMetrics().densityDpi);
                 banner = resources.getDrawableForDensity(id, density, null);
+                bannerPx.put(ri.activityInfo.packageName, nativeWidth(resources, id, density, banner));
             } catch (PackageManager.NameNotFoundException | Resources.NotFoundException ignored) {
             }
         }
         if (banner == null) banner = ri.activityInfo.loadBanner(pm);
         // A square "banner" counts as none: the tile shows the app's icon and name instead of a blur.
         return banner != null && isBannerShaped(banner.getIntrinsicWidth(), banner.getIntrinsicHeight()) ? banner : null;
+    }
+
+    /**
+     * A banner the owner put on the TV for this app, {@code banners/<package>.png} in the launcher's files directory
+     * (next to config.json), used instead of the app's own: most apps ship a 320x180 banner that is soft on a 4K
+     * panel. Null when there is none or it does not decode.
+     */
+    private Drawable ownBanner(String pkg) {
+        File dir = ctx.getExternalFilesDir(null);
+        if (dir == null) return null;
+        File f = new File(dir, "banners/" + pkg + ".png");
+        if (!f.isFile()) return null;
+        Bitmap full = BitmapFactory.decodeFile(f.getPath());
+        if (full == null) return null;
+        bannerPx.put(pkg, full.getWidth());
+        fullBanners.put(pkg, new BitmapDrawable(ctx.getResources(), full));
+        // The tile is drawn at a fraction of that, and one bilinear step that far leaves jagged edges: halve it
+        // while it stays at least as wide as a focused full-size tile, so the last step is a gentle one.
+        int keep = Math.round(DESIGN_W_DP * ctx.getResources().getDisplayMetrics().density * FOCUS_SCALE);
+        Bitmap b = full;
+        while (b.getWidth() / 2 >= keep) {
+            b = Bitmap.createScaledBitmap(b, b.getWidth() / 2, b.getHeight() / 2, true);
+        }
+        return new BitmapDrawable(ctx.getResources(), b);
+    }
+
+    /**
+     * The banner's width in the pixels the app shipped, before Android scaled it to the density asked for (a
+     * 320x180 xhdpi banner decodes 640 wide at xxxhdpi); 0 for a vector or other drawable.
+     */
+    private static int nativeWidth(Resources resources, int id, int density, Drawable d) {
+        if (!(d instanceof BitmapDrawable) || ((BitmapDrawable) d).getBitmap() == null) return 0;
+        Bitmap b = ((BitmapDrawable) d).getBitmap();
+        TypedValue v = new TypedValue();
+        resources.getValueForDensity(id, density, v, true);
+        int source = v.density == TypedValue.DENSITY_DEFAULT ? DisplayMetrics.DENSITY_MEDIUM : v.density;
+        if (source == TypedValue.DENSITY_NONE || b.getDensity() == Bitmap.DENSITY_NONE) return b.getWidth();
+        return Math.round(b.getWidth() * source / (float) b.getDensity());
     }
 
     /**
@@ -514,7 +565,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             h.label.setText(e.label);
             h.label.setVisibility(uniformTiles ? View.GONE : View.VISIBLE);
         }
-        h.card.setOnClickListener(v -> launch(e));
+        h.card.setOnClickListener(v -> launch(e, v));
         h.card.setOnLongClickListener(v -> {
             if (tileMenu) {
                 int pos = h.getBindingAdapterPosition();
@@ -533,7 +584,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     /** Opens the tile's activity by explicit component, with no extras: a card can name nothing else. */
     @SuppressWarnings("deprecation")
-    private void launch(Entry e) {
+    private void launch(Entry e, View card) {
         if (e.kind == Entry.HOME_SETTINGS) {
             ctx.startActivity(new Intent(ctx, HomeSettingsActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -559,9 +610,19 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             if (ctx.getPackageManager().resolveActivity(byAction, 0) != null) i = byAction;
         }
         try {
+            boolean cover = launchCoverMs > 0 && animations && LaunchCover.available(ctx);
+            if (cover) {
+                if (e.ambient == 0) e.ambient = vividColor(e.banner != null ? e.banner : e.icon);
+                Integer px = e.banner != null ? bannerPx.get(e.pkg) : null;
+                float density = ctx.getResources().getDisplayMetrics().density;
+                LaunchCover.show(ctx, card, fullBanners.get(e.pkg), px != null ? px : 0, e.ambient,
+                        cornerRadius(card.getWidth(), density), launchCoverMs);
+            }
             ctx.startActivity(i);
             if (cinematic) LastOpened.record(ctx, e.pkg);
-            if (advancedEffects && !reducedMotion && ctx instanceof Activity) {
+            if (cover && ctx instanceof Activity) {
+                ((Activity) ctx).overridePendingTransition(0, 0);   // the cover is the transition
+            } else if (advancedEffects && !reducedMotion && ctx instanceof Activity) {
                 ((Activity) ctx).overridePendingTransition(R.anim.app_open_enter, R.anim.app_open_exit);
             }
         } catch (Exception ex) {
