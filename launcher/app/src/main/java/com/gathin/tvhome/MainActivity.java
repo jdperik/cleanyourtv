@@ -2235,6 +2235,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void setAmbient(int color) {
         if (color == ambientColor && ambient.getBackground() != null) return;
         ambientColor = color;
+        // The default radial glow is drawn at the view's own size with dithering (GlowDrawable): stretched from
+        // the small mask below, its faint falloff banded into rings with blocky edges on a 4K panel.
+        if (!cinematic && !Config.GLOW_HORIZON.equals(glowStyle)) {
+            GlowDrawable smooth = ambient.getBackground() instanceof GlowDrawable ? (GlowDrawable) ambient.getBackground() : null;
+            if (smooth == null) {
+                smooth = new GlowDrawable();
+                ambient.setBackground(smooth);
+            }
+            smooth.setColor(color);
+            return;
+        }
         BitmapDrawable glow = (BitmapDrawable) ambient.getBackground();
         if (glow == null) {
             int w = 480;
