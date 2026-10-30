@@ -328,6 +328,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean promptsPaused;
     /** Between onStop and onStart: Home was fully covered by an app, not just by the translucent quick panel. */
     private boolean stopped;
+    /**
+     * From onStop to the next onResume: Home was left for an app, so a Home intent now means coming back from it.
+     * Not {@link #stopped}, which onStart clears, and on Android 12 onStart runs before onNewIntent.
+     */
+    private boolean leftForApp;
     /** Between onStart and onStop: Home is (at least partly) on screen. */
     private boolean started;
     /**
@@ -1085,8 +1090,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /**
      * Home pressed while Home is already in front: singleTask delivers it here, then onResume runs.
-     * Back to the top with the first dock tile focused, like the stock launcher. Back from an app
-     * never comes this way, so returning to the app you left from is unchanged (#118).
+     * Back to the top with the first dock tile focused, like the stock launcher. Home pressed in an app comes
+     * this way too, while {@link #leftForApp}: that, like Back, returns to the tile you left from (#118).
      */
     @Override
     protected void onNewIntent(Intent intent) {
@@ -1094,7 +1099,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (openLauncherSettingsIfAsked(intent)) return;
         if (openLibraryIfAsked(intent)) return;
         if (openInputsIfAsked(intent)) return;
-        if (intent == null || !intent.hasCategory(Intent.CATEGORY_HOME)) return;
+        if (intent == null || !intent.hasCategory(Intent.CATEGORY_HOME) || leftForApp) return;
         if (gameDay != null && !stopped) gameDay.read();
         grid.scrollToPosition(0);
         lastFocused = 0;
@@ -1126,6 +1131,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onResume() {
         super.onResume();
+        leftForApp = false;
         resumed = true;
         inFront = true;
         // A festival that started or ended while Home was in the background: rebuild with or without it.
@@ -1378,6 +1384,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         clockRefresh.stop();
         handler.removeCallbacks(clockCheck);
         stopped = true;
+        leftForApp = true;
         tileRefresh.onStop();
         // With a key helper on, the process stays in the foreground: Android sends RUNNING_LOW once, often while
         // Home is still in front (which keeps everything), and calls onTrimMemory again only when the level
