@@ -3287,6 +3287,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
         // inputs_connected_only: ports without a connected device and the AV jacks fold behind a "More inputs" row.
         boolean connectedOnly = inputsConnectedOnly;
+        // inputs_always_shown: ports kept in the list whatever state they report, for a box with no HDMI-CEC
+        // (an IPTV set-top box) that the TV calls standby while it is on.
+        List<String> alwaysShown = Arrays.asList(getResources().getStringArray(R.array.inputs_always_shown));
         List<View> folded = new ArrayList<>();
         boolean sawNonHdmi = false;
         // An explicit root URI asks the Live TV app to leave any HDMI source selected by its own UI.
@@ -3378,7 +3381,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                         final String deviceId = device.getId();
                         int state = hdmiStateBogus ? -1 : tim.getInputState(deviceId);
                         View row = addInputRow(rows, popup, R.drawable.ic_input, deviceLabel, state, () -> openInput(deviceId));
-                        if (connectedOnly && InputFold.folds(true, state)) fold(row, folded);
+                        if (connectedOnly && InputFold.folds(true, state) && !InputFold.pinned(alwaysShown, deviceId)
+                                && !InputFold.pinned(alwaysShown, info.getId())) fold(row, folded);
                     }
                     continue;
                 }
@@ -3390,7 +3394,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 int state = !hdmi || hdmiStateBogus ? -1 : tim.getInputState(id);
                 View row = addInputRow(rows, popup, hdmi ? R.drawable.ic_input : R.drawable.ic_av, label, state,
                         () -> openInput(id));
-                if (connectedOnly && InputFold.folds(hdmi, state)) fold(row, folded);
+                if (connectedOnly && InputFold.folds(hdmi, state) && !InputFold.pinned(alwaysShown, id)) fold(row, folded);
             }
         }
         if (!folded.isEmpty()) {

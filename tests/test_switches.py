@@ -38,7 +38,7 @@ SCREENSHOT_WANTED = {
     "wifi_status_color",
     # bravia-x85l fork: config.xml-only layout keys and the launch cover, not proposed upstream yet.
     "screen_margin", "dock_bottom_gap", "max_tile_width", "tile_spacing", "header_above_dock", "dock_labels",
-    "top_bar_scale", "launch_cover",
+    "top_bar_scale", "launch_cover", "inputs_always_shown",
 }
 
 
