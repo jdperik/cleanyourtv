@@ -298,6 +298,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      * Not {@link #stopped}, which onStart clears, and on Android 12 onStart runs before onNewIntent.
      */
     private boolean leftForApp;
+    /** config.xml screen_margin in px: the side gap of the whole screen, also kept by menus dropped from the top bar. */
+    private int screenMarginPx;
+    /** The greeting, clock and date block when header_above_dock moved it above the dock; else null. */
+    private View header;
     /** Between onStart and onStop: Home is (at least partly) on screen. */
     private boolean started;
     /**
@@ -628,6 +632,32 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             @Override public int getSpanSize(int position) { return !singleRow && adapter != null && adapter.isLibraryAt(position) ? COLUMNS : 1; }
         });
         grid.setHasFixedSize(true);
+        // config.xml screen_margin: the side gap of the whole screen; the top shelf keeps its 12dp indent.
+        AppAdapter.maxTileWidthDp = getResources().getInteger(R.integer.max_tile_width);
+        int margin = Math.round(getResources().getInteger(R.integer.screen_margin) * density);
+        screenMarginPx = margin;
+        View content = findViewById(R.id.content);
+        content.setPaddingRelative(margin, content.getPaddingTop(), margin, content.getPaddingBottom());
+        ViewGroup.MarginLayoutParams heroLp = (ViewGroup.MarginLayoutParams) hero.getLayoutParams();
+        heroLp.setMarginStart(margin + Math.round(12 * density));
+        hero.setLayoutParams(heroLp);
+        // config.xml tile_spacing: narrow the columns to the tile plus that gap and centre them, instead of
+        // spreading the tiles over the full width. Set before the first layout, from the screen width the grid
+        // spans, so the tiles are laid out once (a padding change in the layout listener does not lay them out
+        // again); the gap never drops below what the focus zoom needs.
+        int tileSpacing = getResources().getInteger(R.integer.tile_spacing);
+        if (tileSpacing > 0 && !singleRow) {
+            int full = getResources().getDisplayMetrics().widthPixels - 2 * margin;
+            int tileW = AppAdapter.tileWidthPx(full, COLUMNS, density);
+            int minGap = (int) Math.ceil(tileW * (AppAdapter.FOCUS_SCALE - 1f) + 12 * density);
+            int cell = tileW + Math.max(minGap, Math.round(tileSpacing * density));
+            int side = Math.max(0, (full - cell * COLUMNS) / 2);
+            grid.setPadding(side, grid.getPaddingTop(), side, grid.getPaddingBottom());
+            int cellW = (full - 2 * side) / COLUMNS;
+            heroLp.setMarginStart(margin + side + (cellW - tileW) / 2 - Math.round(4 * density));
+            hero.setLayoutParams(heroLp);
+        }
+        if (dockRow && getResources().getBoolean(R.bool.header_above_dock)) moveHeaderAboveDock(heroLp.getMarginStart(), margin);
         grid.setItemAnimator(null);
         // Tiles that scroll out while one is carried come back from the view cache without a rebind; set their
         // dimming again whenever one attaches, so none stays dim after the drop.
@@ -659,6 +689,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // tvOS layout: push the dock row towards the bottom of the screen, leaving room for
         // rows_below_dock grid rows under it; the rest of the grid stays below until you press Down.
         int rowsBelowDock = cfg.rowsBelowDock;
+        // config.xml dock_bottom_gap: the room kept under the dock row (AppAdapter.BOTTOM_ROOM_DP by default).
+        int dockBottomGap = getResources().getInteger(R.integer.dock_bottom_gap);
         grid.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             int h = b - t;
             // Item height follows the tile size, which follows the columns and the rows that must fit (AppAdapter.tileWidthPx).
@@ -670,7 +702,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             // Keep the hero below the header when the library is enabled on a short screen,
             // even when the theme requests an extra visible row below the dock.
             int shelfClearance = cfg.appLibrary ? hero.getMeasuredHeight() + (int) (40 * density) : 0;
-            int want = Math.max(shelfClearance, h - dockRow - gridRows - (int) (AppAdapter.BOTTOM_ROOM_DP * density));
+            int want = Math.max(shelfClearance, h - dockRow - gridRows - (int) (dockBottomGap * density));
             // Where the rows cannot fit even at the smallest tile (3 rows with the title on), the title keeps its
             // room above the dock and the last rows run off the bottom instead of the title drawing over the clock.
             if (MainActivity.this.dockRow && cfg.dockTitle && rowsBelowDock > 0) want = Math.max(want, (int) (AppAdapter.TITLE_ROOM_DP * density));
@@ -702,6 +734,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             // Cold start or column count > 4: the first focus can run before the grid has its final width or
             // padding, leaving the glass at the XML design size until a key is pressed.
             grid.post(this::refitGlass);
+            if (header != null) grid.post(this::placeHeader);
         });
 
         // Keep the glass glued to its tile while the grid scrolls.
@@ -853,6 +886,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // Keep focus on the top bar at its ends and at the top: Android's focus finder would otherwise
         // jump to a tile far below when there is nothing in that direction.
         boolean rtlMenuBar = getResources().getBoolean(R.bool.rtl_menu_bar);
+        // config.xml top_bar_scale: resize the buttons themselves (not a view transform, so a menu still drops
+        // from the real button edges).
+        float barScale = getResources().getInteger(R.integer.top_bar_scale) / 100f;
+        if (barScale != 1f) scaleTopBar(findViewById(R.id.topButtons), barScale);
         View.OnKeyListener pillKeys = (v, keyCode, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
             if (keyCode == KeyEvent.KEYCODE_DPAD_UP) return true;
@@ -3442,12 +3479,96 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     /** Drop in: fade and unfold from the top edge, hanging under the anchor pill. */
+    /** Scales every button in the top bar: size, margins, padding, text and icons. */
+    private static void scaleTopBar(ViewGroup bar, float s) {
+        for (int i = 0; i < bar.getChildCount(); i++) {
+            View b = bar.getChildAt(i);
+            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) b.getLayoutParams();
+            if (lp.width > 0) lp.width = Math.round(lp.width * s);
+            if (lp.height > 0) lp.height = Math.round(lp.height * s);
+            lp.setMarginStart(Math.round(lp.getMarginStart() * s));
+            lp.setMarginEnd(Math.round(lp.getMarginEnd() * s));
+            b.setLayoutParams(lp);
+            b.setPaddingRelative(Math.round(b.getPaddingStart() * s), Math.round(b.getPaddingTop() * s),
+                    Math.round(b.getPaddingEnd() * s), Math.round(b.getPaddingBottom() * s));
+            if (b instanceof TextView) {
+                TextView t = (TextView) b;
+                t.setTextSize(TypedValue.COMPLEX_UNIT_PX, t.getTextSize() * s);
+                t.setCompoundDrawablePadding(Math.round(t.getCompoundDrawablePadding() * s));
+                if (t.getMaxWidth() > 0 && t.getMaxWidth() < Integer.MAX_VALUE) t.setMaxWidth(Math.round(t.getMaxWidth() * s));
+                if (t.getMinWidth() > 0) t.setMinWidth(Math.round(t.getMinWidth() * s));
+                if (t.getMinHeight() > 0) t.setMinHeight(Math.round(t.getMinHeight() * s));
+                Drawable[] d = t.getCompoundDrawablesRelative();
+                for (Drawable icon : d) {
+                    if (icon == null) continue;
+                    Rect bounds = icon.getBounds();
+                    int w = bounds.width() > 0 ? bounds.width() : icon.getIntrinsicWidth();
+                    int h = bounds.height() > 0 ? bounds.height() : icon.getIntrinsicHeight();
+                    icon.setBounds(0, 0, Math.round(w * s), Math.round(h * s));
+                }
+                t.setCompoundDrawablesRelative(d[0], d[1], d[2], d[3]);
+            }
+        }
+    }
+
+    /**
+     * config.xml header_above_dock: the greeting, clock and date leave the top bar and take the top shelf's place
+     * above the dock, where the app name would show; the buttons stay at the top.
+     */
+    private void moveHeaderAboveDock(int start, int end) {
+        header = findViewById(R.id.leftBlock);
+        ((ViewGroup) header.getParent()).removeView(header);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMarginStart(start);
+        lp.setMarginEnd(end);
+        root.addView(header, lp);
+        header.setAlpha(0f);   // until placeHeader has found the dock
+        View buttons = findViewById(R.id.topButtons);
+        RelativeLayout.LayoutParams blp = (RelativeLayout.LayoutParams) buttons.getLayoutParams();
+        blp.removeRule(RelativeLayout.ALIGN_BOTTOM);
+        blp.removeRule(RelativeLayout.ALIGN_TOP);
+        blp.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+        blp.bottomMargin = 0;
+        buttons.setLayoutParams(blp);
+        hero.setVisibility(View.GONE);
+        header.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> header.post(this::placeHeader));
+        grid.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
+                header.setTranslationY(header.getTranslationY() - dy);
+            }
+        });
+    }
+
+    /** Puts the moved header just above the dock, clear of the band when it is drawn. */
+    private void placeHeader() {
+        RecyclerView.ViewHolder vh = grid.findViewHolderForAdapterPosition(0);
+        if (vh == null) return;
+        View card = vh.itemView.findViewById(R.id.card);
+        int[] g = new int[2], r = new int[2];
+        grid.getLocationInWindow(g);
+        root.getLocationInWindow(r);
+        float tileTop = g[1] - r[1] + vh.itemView.getTop() + card.getTop();
+        boolean band = getResources().getBoolean(R.bool.dock_band);
+        header.setTranslationY(0f);
+        header.setY(tileTop - (band ? (14 + 22) : 12) * density - header.getHeight());
+        if (header.getAlpha() == 0f) header.animate().alpha(1f).setDuration(animations ? 200 : 0).start();
+    }
+
     private void dropIn(PopupWindow popup, View panel, View anchor, int gravity) {
         panel.setAlpha(0f);
         panel.setPivotY(0f);
         panel.setScaleY(0.92f);
         panel.setTranslationY(-8 * density);
-        popup.showAsDropDown(anchor, 0, (int) (10 * density), gravity);
+        // Keep the screen margin on the far side: a wide menu under a small top bar would reach the edge.
+        int[] at = new int[2];
+        anchor.getLocationInWindow(at);
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        int xoff;
+        if (gravity == Gravity.START) xoff = Math.min(0, screenW - screenMarginPx - (at[0] + popup.getWidth()));
+        else xoff = Math.max(0, screenMarginPx - (at[0] + anchor.getWidth() - popup.getWidth()));
+        popup.showAsDropDown(anchor, xoff, (int) (10 * density), gravity);
         panel.animate().alpha(1f).scaleY(1f).translationY(0f).setDuration(reducedMotion ? Motion.REDUCED_MS : 220)
                 .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
     }

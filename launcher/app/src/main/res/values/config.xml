@@ -376,6 +376,23 @@
          for bigger tiles when rows_below_dock is 2 or 3. -->
     <bool name="dock_title">true</bool>
 
+    <!-- Home screen geometry, in dp. screen_margin: the side gap of the whole screen. dock_bottom_gap: the room kept
+         under the dock row. max_tile_width: tiles grow to fill their column up to this width. tile_spacing: above 0,
+         the columns narrow to the tile plus this gap and the dock and grid are centred, instead of spreading over
+         the full width. -->
+    <integer name="screen_margin">56</integer>
+    <integer name="dock_bottom_gap">30</integer>
+    <integer name="max_tile_width">180</integer>
+    <integer name="tile_spacing">0</integer>
+    <!-- The greeting, clock and date above the dock, where the focused app's name would show (dock_title is then
+         ignored); the top bar keeps only its buttons. Needs dock_row. -->
+    <bool name="header_above_dock">false</bool>
+    <!-- The focused dock tile's name under it, as the grid does; header_above_dock leaves no other name for it. -->
+    <bool name="dock_labels">false</bool>
+    <!-- The top bar's buttons at this size, in percent: size, padding, text and icons, so menus still drop from
+         their real edges. -->
+    <integer name="top_bar_scale">100</integer>
+
     <!-- Tiles per row in the grid; the dock always has this many slots. Tiles are 180dp wide at 4 columns and
          shrink to fit from 5 up (about 144dp at 5, 117dp at 6 on a 1080p TV). -->
     <integer name="columns">4</integer>
