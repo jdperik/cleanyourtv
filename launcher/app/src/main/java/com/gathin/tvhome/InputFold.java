@@ -16,4 +16,18 @@ final class InputFold {
         if (!hdmi) return true;
         return state != -1 && state != TvInputManager.INPUT_STATE_CONNECTED;
     }
+
+    /**
+     * True when config.xml inputs_always_shown names this input: its full id, or the part after the last slash
+     * ("HW0" for ".../ExternalTvInputService/HW0"), so a list stays readable.
+     */
+    static boolean pinned(Iterable<String> shown, String inputId) {
+        if (inputId == null) return false;
+        String tail = inputId.substring(inputId.lastIndexOf('/') + 1);
+        for (String s : shown) {
+            String v = s.trim();
+            if (!v.isEmpty() && (v.equals(inputId) || v.equals(tail))) return true;
+        }
+        return false;
+    }
 }

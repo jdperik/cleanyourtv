@@ -416,6 +416,11 @@
          HDMI 1 as connected and a device on HDMI 2 nowhere, while its CEC device list stays right. A device without
          CEC then shows no state at all. Off by default. Can also be set with "inputs_cec_state_only" in a theme. -->
     <bool name="inputs_cec_state_only">false</bool>
+    <!-- With inputs_connected_only: inputs kept in the list whatever state they report, by id or by its last part
+         ("HW0" for ".../ExternalTvInputService/HW0", from dumpsys tv_input). For a box with no HDMI-CEC, such as
+         an IPTV set-top box, that the TV calls standby while it is on. Empty: none. -->
+    <string-array name="inputs_always_shown" translatable="false">
+    </string-array>
     <!-- Names under every tile, not only the focused one: unfocused names stay dimmed, the focused one is full white.
          With dock_row the band grows down to hold the dock's names too. -->
     <bool name="always_show_names">false</bool>
