@@ -17,10 +17,10 @@
 
     <!-- Apps pinned to the dock row at the bottom, in this order. Missing apps are skipped. -->
     <string-array name="dock_apps">
-        <item>com.netflix.ninja</item>
-        <item>com.amazon.amazonvideo.livingroom</item>
         <item>com.google.android.youtube.tv</item>
-        <item>in.startv.hotstar</item>
+        <item>com.netflix.ninja</item>
+        <item>com.apple.atve.sony.appletv</item>
+        <item>com.disney.disneyplus</item>
     </string-array>
     <!-- With fewer dock_apps than columns (or a dock app that is not installed), the free dock slots take
          the first grid apps, so the dock never shows a gap. false leaves them empty (#162); a theme can
@@ -29,12 +29,12 @@
 
     <!-- Apps never shown as tiles (e.g. the Live TV app, which the Inputs menu already covers). -->
     <string-array name="hidden_apps">
-        <item>com.mediatek.wwtv.tvcenter</item>
-        <item>com.mitv.gallery</item>
+        <item>com.sony.dtv.timers</item>
+        <item>com.sony.dtv.tvx</item>
     </string-array>
 
     <!-- The TV's Live TV / tuner app, offered at the end of the Inputs menu. Leave empty to omit. -->
-    <string name="live_tv_package" translatable="false">com.mediatek.wwtv.tvcenter</string>
+    <string name="live_tv_package" translatable="false">com.sony.dtv.tvx</string>
 
     <!-- Open the Live TV app above the first time Home comes up after the TV is switched on, for sets that are
          mostly used for broadcast TV. Once per boot: Home after that stays Home. Can also be set with
@@ -288,7 +288,7 @@
          also be set with "dock_glass": true in a theme's config.json. -->
     <bool name="dock_glass">false</bool>
     <!-- Draw the dock band and its edge. false leaves the tiles floating on the wallpaper (config.xml dock_band). -->
-    <bool name="dock_band">true</bool>
+    <bool name="dock_band">false</bool>
     <!-- Every app in one row: the dock apps first, the rest after them, and the row scrolls sideways when focus
          reaches its edge. No grid below; rows_below_dock is ignored. Needs dock_row. Can also be set with
          "single_row" in a theme. -->
@@ -332,10 +332,12 @@
 
     <!-- The Wi-Fi/Ethernet pill in the top bar. false hides it (on Android 14 with Location off it can
          only say "Wi-Fi", not the network name). Can also be set with "show_network_pill" in a theme. -->
-    <bool name="show_network_pill">true</bool>
+    <bool name="show_network_pill">false</bool>
     <!-- Apps shown as round buttons with their own logo in the top bar, left of the network pill, in this order.
          They leave the grid. Missing apps are skipped. Can also be set with "top_bar_apps" in a theme. -->
     <string-array name="top_bar_apps" translatable="false">
+        <item>com.android.vending</item>
+        <item>com.sony.dtv.notificationcenter</item>
     </string-array>
     <!-- The Inputs pill in the top bar, shown when the TV has inputs to list. false hides it for good; what the
          remote's Input button does is unchanged. Can also be set with "show_inputs_pill" in a theme. -->
@@ -345,7 +347,7 @@
          sleeping device has) and the AV jacks fold behind a "More inputs" row that expands the rest. An HDMI row
          whose state the TV cannot be trusted with stays. Off by default: every input is listed. Can also be set
          with "inputs_connected_only" in a theme. -->
-    <bool name="inputs_connected_only">false</bool>
+    <bool name="inputs_connected_only">true</bool>
     <!-- Names under every tile, not only the focused one: unfocused names stay dimmed, the focused one is full white.
          With dock_row the band grows down to hold the dock's names too. -->
     <bool name="always_show_names">false</bool>
@@ -380,18 +382,18 @@
          under the dock row. max_tile_width: tiles grow to fill their column up to this width. tile_spacing: above 0,
          the columns narrow to the tile plus this gap and the dock and grid are centred, instead of spreading over
          the full width. -->
-    <integer name="screen_margin">56</integer>
-    <integer name="dock_bottom_gap">30</integer>
-    <integer name="max_tile_width">180</integer>
-    <integer name="tile_spacing">0</integer>
+    <integer name="screen_margin">32</integer>
+    <integer name="dock_bottom_gap">0</integer>
+    <integer name="max_tile_width">120</integer>
+    <integer name="tile_spacing">24</integer>
     <!-- The greeting, clock and date above the dock, where the focused app's name would show (dock_title is then
          ignored); the top bar keeps only its buttons. Needs dock_row. -->
-    <bool name="header_above_dock">false</bool>
+    <bool name="header_above_dock">true</bool>
     <!-- The focused dock tile's name under it, as the grid does; header_above_dock leaves no other name for it. -->
-    <bool name="dock_labels">false</bool>
+    <bool name="dock_labels">true</bool>
     <!-- The top bar's buttons at this size, in percent: size, padding, text and icons, so menus still drop from
          their real edges. -->
-    <integer name="top_bar_scale">100</integer>
+    <integer name="top_bar_scale">70</integer>
 
     <!-- Tiles per row in the grid; the dock always has this many slots. Tiles are 180dp wide at 4 columns and
          shrink to fit from 5 up (about 144dp at 5, 117dp at 6 on a 1080p TV). -->
@@ -399,7 +401,7 @@
 
     <!-- Basic motion is on; advanced effects are opt-in in the launcher's own Settings screen. -->
     <bool name="animations">true</bool>
-    <bool name="advanced_effects">false</bool>
+    <bool name="advanced_effects">true</bool>
 
     <!-- Optional Default-home tile; keep this key for existing themes and tile-ordering work.
          Off by default because the chooser is also available from launcher settings. -->
@@ -466,7 +468,7 @@
          horizon glow around sunrise and sunset. 0 keeps the plain background (the default); 1 to 100
          sets its opacity. Around 60 reads clearly without hiding a wallpaper. Can also be set with
          "sky_intensity": 60 in a theme's config.json. -->
-    <integer name="sky_intensity">0</integer>
+    <integer name="sky_intensity">60</integer>
     <!-- Where the TV is, in decimal degrees, so the sky's sunrise and sunset glows follow the real sun
          (computed on the TV, no network). Empty: a fixed temperate day, sunset glow around 19:00.
          Vilnius: 54.69 and 25.28. -->
@@ -524,12 +526,12 @@
     <!-- Opening an app grows its tile to the middle of the screen and holds it for this many ms over the app's first
          frames (YouTube draws half a second of black even when it is already running), then fades out onto the app.
          Needs "display over other apps": adb shell appops set com.gathin.tvhome SYSTEM_ALERT_WINDOW allow. 0 = off. -->
-    <integer name="launch_cover">0</integer>
+    <integer name="launch_cover">800</integer>
     <!-- The focus highlight's look: glass (the default: a translucent slab with a bright top sheen, a crisp rim and a
          faint outer glow), rim (the crisp rim alone, no sheen, fill or glow, for a quiet focus over a wallpaper) or
          halo (the rim with a lighter outer glow), or none (no highlight: the focused tile's zoom is the only cue).
          Can also be set with "glass_style": "rim" in a theme's config.json. -->
-    <string name="glass_style" translatable="false">glass</string>
+    <string name="glass_style" translatable="false">none</string>
 
     <!-- Tiles drawn from the app's icon and name instead of its banner (for banners that crop badly). -->
     <string-array name="icon_tiles" translatable="false">
