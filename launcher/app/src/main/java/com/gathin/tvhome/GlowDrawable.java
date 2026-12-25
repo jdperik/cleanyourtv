@@ -21,6 +21,8 @@ import androidx.annotation.Nullable;
 class GlowDrawable extends Drawable {
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+    /** How far the light has drifted from its resting place, as fractions of the width and height. */
+    private float driftX, driftY;
 
     @Override
     protected void onBoundsChange(@NonNull Rect b) {
@@ -39,9 +41,36 @@ class GlowDrawable extends Drawable {
         invalidateSelf();
     }
 
+    /**
+     * Moves the light to where it is after this many loops (glow_drift). It starts at its resting place, sweeps to
+     * the other side and back once a loop, and rises and sinks at a rate that does not divide into it, so the path
+     * keeps changing instead of tracing one line.
+     */
+    void setDrift(double loops) {
+        driftX = driftX(loops);
+        driftY = driftY(loops);
+        invalidateSelf();
+    }
+
+    /** From 0 (the resting place, 32% across) to 0.36 (68% across) and back, once a loop. */
+    static float driftX(double loops) {
+        return (float) (0.18 * (1 - Math.cos(2 * Math.PI * loops)));
+    }
+
+    /** Up and down by 0.2 of the height, 1.37 times a loop. */
+    static float driftY(double loops) {
+        return (float) (0.2 * Math.sin(2 * Math.PI * 1.37 * loops));
+    }
+
     @Override
     public void draw(@NonNull Canvas canvas) {
-        canvas.drawRect(getBounds(), paint);
+        Rect b = getBounds();
+        // The canvas moves, not the gradient: a new shader every frame would be garbage every frame.
+        float dx = driftX * b.width(), dy = driftY * b.height();
+        canvas.save();
+        canvas.translate(dx, dy);
+        canvas.drawRect(b.left - dx, b.top - dy, b.right - dx, b.bottom - dy, paint);
+        canvas.restore();
     }
 
     @Override

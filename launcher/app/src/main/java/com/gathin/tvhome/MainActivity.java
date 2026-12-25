@@ -178,6 +178,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private ValueAnimator ambientAnimator;
     /** config.xml glow_snap: the glow takes a new colour in one frame instead of the dip-and-fade. */
     private boolean glowSnap;
+    /** Seconds per loop of the drifting glow, 0 = still (glow_drift). */
+    private int glowDrift;
+    /** Loops drifted so far; kept while Home is away, so the glow carries on from where it was. */
+    private double glowLoops;
+    private long glowDriftAt;
     private boolean heroShown;
     private boolean animations;
     private boolean advancedEffects;
@@ -545,6 +550,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         ambient.forceHasOverlappingRendering(false);
         ambientGlow = cfg.ambientGlow;
         glowSnap = cfg.glowSnap;
+        glowDrift = cfg.glowDrift;
         appGlow = cfg.appGlow;
         if (!ambientGlow) ambient.setVisibility(View.GONE);
         heroName = findViewById(R.id.heroName);
@@ -1171,6 +1177,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         leftForApp = false;
         resumed = true;
         inFront = true;
+        startGlowDrift();
         // A festival that started or ended while Home was in the background: rebuild with or without it.
         if (festive != festival.active(LocalDate.now())) {
             recreate();
@@ -1396,6 +1403,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         endReorder();   // Home or another app while reordering keeps the order so far
         wallpaperPlayer.stop();
         stopAmbientAnimation();
+        handler.removeCallbacks(glowDriftTick);
         hero.animate().cancel();
         ambient.animate().cancel();
         heroArt.animate().cancel();
@@ -2289,6 +2297,35 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         // The default tint mode, SRC_IN, keeps the mask's alpha and takes the colour from the tint.
         glow.setTint(0xFF000000 | color);
+    }
+
+    /**
+     * Each step repaints the whole screen, so the glow moves at 30 steps a second rather than every frame: it is
+     * soft and covers about a pixel a step, and the difference does not show.
+     */
+    private static final long GLOW_DRIFT_STEP_MS = 33;
+
+    private final Runnable glowDriftTick = new Runnable() {
+        @Override
+        public void run() {
+            long now = SystemClock.uptimeMillis();
+            // A late step (Home busy starting) moves on by a step or so, never by a visible jump.
+            glowLoops += Math.min(100, now - glowDriftAt) / (glowDrift * 1000.0);
+            glowDriftAt = now;
+            if (ambient.getAlpha() > 0f && ambient.getBackground() instanceof GlowDrawable) {
+                ((GlowDrawable) ambient.getBackground()).setDrift(glowLoops);
+            }
+            handler.postDelayed(this, GLOW_DRIFT_STEP_MS);
+        }
+    };
+
+    /** The radial glow wanders while Home is in front; the horizon and cinematic glows stay where they are. */
+    private void startGlowDrift() {
+        handler.removeCallbacks(glowDriftTick);
+        if (glowDrift <= 0 || !ambientGlow || !animations || reducedMotion
+                || cinematic || Config.GLOW_HORIZON.equals(glowStyle)) return;
+        glowDriftAt = SystemClock.uptimeMillis();
+        handler.post(glowDriftTick);
     }
 
     private void transitionAmbient(int color) {
