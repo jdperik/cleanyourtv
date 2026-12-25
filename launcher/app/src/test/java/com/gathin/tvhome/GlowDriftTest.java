@@ -48,4 +48,17 @@ public class GlowDriftTest {
         assertTrue("average " + sum / n, sum / n > 0.8 && sum / n < 1.25);
         assertTrue(slow < 0.2 && fast > 2.5);
     }
+
+    @Test
+    public void theLightFadesOutWithoutABend() {
+        assertEquals(0f, GlowDrawable.falloff(1), 1e-6f);
+        assertTrue(GlowDrawable.falloff(0.98f) < 0.001f);   // eases into nothing instead of stopping
+        float step = 0.02f;
+        for (float r = step; r < 1 - step; r += step) {
+            float before = GlowDrawable.falloff(r - step) - GlowDrawable.falloff(r);
+            float after = GlowDrawable.falloff(r) - GlowDrawable.falloff(r + step);
+            assertTrue(before > 0 && after > 0);
+            assertTrue("bend at " + r, Math.abs(before - after) < 0.007f);
+        }
+    }
 }

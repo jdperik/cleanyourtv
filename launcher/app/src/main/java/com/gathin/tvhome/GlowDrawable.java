@@ -21,17 +21,29 @@ import androidx.annotation.Nullable;
 class GlowDrawable extends Drawable {
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
-    /** The moving light's bright heart and the wide halo around it, both of radius 1 around 0,0 (glow_drift). */
-    private final Paint heart = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
-    private final Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+    /** The moving light, of radius 1 around 0,0 (glow_drift). */
+    private final Paint light = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     private boolean moving;
     private float lightX, lightY, lightScale;
 
     GlowDrawable() {
-        heart.setShader(new RadialGradient(0, 0, 1,
-                new int[]{0x4DFFFFFF, 0x1FFFFFFF, 0x00FFFFFF}, new float[]{0f, 0.4f, 1f}, Shader.TileMode.CLAMP));
-        halo.setShader(new RadialGradient(0, 0, 1,
-                new int[]{0x66FFFFFF, 0x2AFFFFFF, 0x00FFFFFF}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+        // One curve in many short steps. Two or three straight ramps bend visibly where they meet, and the eye
+        // reads each bend as a ring around the light, the more so the smaller it is.
+        int steps = 48;
+        int[] colors = new int[steps + 1];
+        float[] stops = new float[steps + 1];
+        for (int i = 0; i <= steps; i++) {
+            stops[i] = i / (float) steps;
+            colors[i] = Math.round(255 * falloff(stops[i])) << 24 | 0xFFFFFF;
+        }
+        light.setShader(new RadialGradient(0, 0, 1, colors, stops, Shader.TileMode.CLAMP));
+    }
+
+    /** The moving light's strength this far out, 0 its middle and 1 its rim: a soft
+     * middle and a long, thin tail. A bell curve bends as smoothly but drops too fast halfway and reads as a ball. */
+    static float falloff(float r) {
+        double rim = (1 - r * r) * (1 - r * r);
+        return (float) (0.5 * rim / (1 + r * r / 0.0625));
     }
 
     @Override
@@ -49,8 +61,7 @@ class GlowDrawable extends Drawable {
     void setColor(int color) {
         PorterDuffColorFilter tint = new PorterDuffColorFilter(0xFF000000 | color, PorterDuff.Mode.SRC_IN);
         paint.setColorFilter(tint);
-        heart.setColorFilter(tint);
-        halo.setColorFilter(tint);
+        light.setColorFilter(tint);
         invalidateSelf();
     }
 
@@ -72,18 +83,13 @@ class GlowDrawable extends Drawable {
         }
         // Nearer is a little brighter.
         int alpha = Math.round(255 * Math.min(1f, 0.15f + 0.51f * lightScale));
-        halo.setAlpha(alpha);
-        heart.setAlpha(alpha);
-        drawLight(canvas, b, lightX, lightY, 0.56f * lightScale, halo);
-        drawLight(canvas, b, lightX, lightY, 0.2f * lightScale, heart);
-    }
-
-    /** One round light. The canvas moves and scales, not the gradient: a new shader every frame would be garbage. */
-    private static void drawLight(Canvas canvas, Rect b, float x, float y, float radius, Paint paint) {
+        light.setAlpha(alpha);
+        // The canvas moves and scales, not the gradient: a new shader every frame would be garbage every frame.
+        float radius = lightScale * b.width();
         canvas.save();
-        canvas.translate(b.left + x * b.width(), b.top + y * b.height());
-        canvas.scale(radius * b.width(), radius * b.width());
-        canvas.drawRect(-1, -1, 1, 1, paint);
+        canvas.translate(b.left + lightX * b.width(), b.top + lightY * b.height());
+        canvas.scale(radius, radius);
+        canvas.drawRect(-1, -1, 1, 1, light);
         canvas.restore();
     }
 
