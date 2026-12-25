@@ -23,6 +23,9 @@ class GlowDrawable extends Drawable {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     /** The moving light, of radius 1 around 0,0 (glow_drift). */
     private final Paint light = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+    /** The same colour, faint and even over the whole screen, so the dark side is not black (glow_drift). */
+    private final Paint wash = new Paint();
+    private static final int WASH_ALPHA = 0x24;
     private boolean moving;
     private float lightX, lightY, lightScale;
 
@@ -62,6 +65,7 @@ class GlowDrawable extends Drawable {
         PorterDuffColorFilter tint = new PorterDuffColorFilter(0xFF000000 | color, PorterDuff.Mode.SRC_IN);
         paint.setColorFilter(tint);
         light.setColorFilter(tint);
+        wash.setColor(WASH_ALPHA << 24 | (color & 0xFFFFFF));
         invalidateSelf();
     }
 
@@ -83,6 +87,7 @@ class GlowDrawable extends Drawable {
         }
         // Nearer is a little brighter.
         int alpha = Math.round(255 * Math.min(1f, 0.15f + 0.51f * lightScale));
+        canvas.drawRect(b, wash);
         light.setAlpha(alpha);
         // The canvas moves and scales, not the gradient: a new shader every frame would be garbage every frame.
         float radius = lightScale * b.width();
