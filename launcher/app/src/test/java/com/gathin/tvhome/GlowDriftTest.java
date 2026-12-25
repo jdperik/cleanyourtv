@@ -18,7 +18,7 @@ public class GlowDriftTest {
     }
 
     @Test
-    public void staysOnScreenAndMovesInDepthWithoutJumps() {
+    public void staysOnScreenWithShallowDepthAndNoJumps() {
         GlowMotion m = new GlowMotion(new Random(1));
         float near = 0, far = 9, x = m.x(), y = m.y();
         for (int i = 0; i < 60 * 600; i++) {
@@ -31,7 +31,7 @@ public class GlowDriftTest {
             near = Math.max(near, m.scale());
             far = Math.min(far, m.scale());
         }
-        assertTrue(near > 1.6f && far < 0.75f);
+        assertTrue(near > 1.12f && near < 1.15f && far < 0.9f && far > 0.88f);
     }
 
     @Test

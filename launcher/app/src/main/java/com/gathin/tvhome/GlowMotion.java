@@ -3,17 +3,20 @@ package com.gathin.tvhome;
 import java.util.Random;
 
 /**
- * The drifting glow's path (glow_drift): a point of light flying through a space behind the screen, seen in
- * perspective. Coming closer it grows, brightens and swings wider; going away it shrinks and dims towards the
- * vanishing point. Its pace is uneven: it idles, darts off, then coasts back down.
+ * The drifting glow's path (glow_drift): a light wandering over the screen with a hint of depth: it swells
+ * and brightens a little as it comes closer. The depth is kept shallow on purpose; on a light this soft, more of it
+ * reads as pulsing rather than as distance. Its pace is uneven: it idles, darts off, then coasts back down.
  */
 class GlowMotion {
 
-    /** The vanishing point, as fractions of the screen; above the middle, so the light keeps off the clock and dock. */
+    /** The middle of the path, as fractions of the screen; above the middle, so the light keeps off the clock and dock. */
     static final float CENTRE_X = 0.5f, CENTRE_Y = 0.34f;
 
     /** Seconds to close most of the gap to a new pace: quick to pick up, slow to coast down. */
     private static final double PICK_UP = 0.25, COAST = 0.9;
+
+    /** How far the light swings to each side, and where in the swing it starts: 0.18 left of the middle. */
+    private static final double SWING = 0.26, START = Math.acos(0.18 / SWING);
 
     private final Random random;
     private double loops;
@@ -43,14 +46,14 @@ class GlowMotion {
         return pace;
     }
 
-    /** Size by perspective: 1 at the resting depth, about 1.67 at the nearest and 0.71 at the farthest. */
+    /** Size by depth: 1 at the resting depth, about 1.14 at the nearest and 0.89 at the farthest. */
     float scale() {
-        return (float) (1 / (1 - 0.4 * Math.sin(2 * Math.PI * 1.73 * loops)));
+        return (float) (1 / (1 - 0.12 * Math.sin(2 * Math.PI * 1.73 * loops)));
     }
 
     /** The light's place across the screen, from 0 to 1. It starts where the still glow sits, at 0.32. */
     float x() {
-        return CENTRE_X - (float) (0.18 * Math.cos(2 * Math.PI * loops)) * scale();
+        return CENTRE_X - (float) (SWING * Math.cos(2 * Math.PI * loops + START)) * scale();
     }
 
     /** The light's place down the screen, from 0 to 1. It starts where the still glow sits, at 0.42. */

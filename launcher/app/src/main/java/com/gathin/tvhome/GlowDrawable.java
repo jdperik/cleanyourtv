@@ -70,14 +70,11 @@ class GlowDrawable extends Drawable {
             canvas.drawRect(b, paint);
             return;
         }
-        // Nearer is brighter: from half strength at the farthest to full at the nearest.
+        // Nearer is a little brighter.
         int alpha = Math.round(255 * Math.min(1f, 0.15f + 0.51f * lightScale));
         halo.setAlpha(alpha);
         heart.setAlpha(alpha);
-        // The halo trails the heart towards the vanishing point, as if it lay a little deeper.
-        float haloX = GlowMotion.CENTRE_X + (lightX - GlowMotion.CENTRE_X) * 0.75f;
-        float haloY = GlowMotion.CENTRE_Y + (lightY - GlowMotion.CENTRE_Y) * 0.75f;
-        drawLight(canvas, b, haloX, haloY, 0.56f * lightScale, halo);
+        drawLight(canvas, b, lightX, lightY, 0.56f * lightScale, halo);
         drawLight(canvas, b, lightX, lightY, 0.2f * lightScale, heart);
     }
 
