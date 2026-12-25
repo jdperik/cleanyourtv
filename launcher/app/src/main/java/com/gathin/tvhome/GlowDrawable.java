@@ -21,8 +21,18 @@ import androidx.annotation.Nullable;
 class GlowDrawable extends Drawable {
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
-    /** How far the light has drifted from its resting place, as fractions of the width and height. */
-    private float driftX, driftY;
+    /** The moving light's bright heart and the wide halo around it, both of radius 1 around 0,0 (glow_drift). */
+    private final Paint heart = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+    private final Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+    private boolean moving;
+    private float lightX, lightY, lightScale;
+
+    GlowDrawable() {
+        heart.setShader(new RadialGradient(0, 0, 1,
+                new int[]{0x4DFFFFFF, 0x1FFFFFFF, 0x00FFFFFF}, new float[]{0f, 0.4f, 1f}, Shader.TileMode.CLAMP));
+        halo.setShader(new RadialGradient(0, 0, 1,
+                new int[]{0x66FFFFFF, 0x2AFFFFFF, 0x00FFFFFF}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+    }
 
     @Override
     protected void onBoundsChange(@NonNull Rect b) {
@@ -37,39 +47,46 @@ class GlowDrawable extends Drawable {
 
     /** The glow's colour; the gradient supplies the alpha. */
     void setColor(int color) {
-        paint.setColorFilter(new PorterDuffColorFilter(0xFF000000 | color, PorterDuff.Mode.SRC_IN));
+        PorterDuffColorFilter tint = new PorterDuffColorFilter(0xFF000000 | color, PorterDuff.Mode.SRC_IN);
+        paint.setColorFilter(tint);
+        heart.setColorFilter(tint);
+        halo.setColorFilter(tint);
         invalidateSelf();
     }
 
-    /**
-     * Moves the light to where it is after this many loops (glow_drift). It starts at its resting place, sweeps to
-     * the other side and back once a loop, and rises and sinks at a rate that does not divide into it, so the path
-     * keeps changing instead of tracing one line.
-     */
-    void setDrift(double loops) {
-        driftX = driftX(loops);
-        driftY = driftY(loops);
+    /** Puts the light where the motion has it now; from then on it is drawn as a moving light. */
+    void setLight(GlowMotion motion) {
+        moving = true;
+        lightX = motion.x();
+        lightY = motion.y();
+        lightScale = motion.scale();
         invalidateSelf();
-    }
-
-    /** From 0 (the resting place, 32% across) to 0.36 (68% across) and back, once a loop. */
-    static float driftX(double loops) {
-        return (float) (0.18 * (1 - Math.cos(2 * Math.PI * loops)));
-    }
-
-    /** Up and down by 0.2 of the height, 1.37 times a loop. */
-    static float driftY(double loops) {
-        return (float) (0.2 * Math.sin(2 * Math.PI * 1.37 * loops));
     }
 
     @Override
     public void draw(@NonNull Canvas canvas) {
         Rect b = getBounds();
-        // The canvas moves, not the gradient: a new shader every frame would be garbage every frame.
-        float dx = driftX * b.width(), dy = driftY * b.height();
+        if (!moving) {
+            canvas.drawRect(b, paint);
+            return;
+        }
+        // Nearer is brighter: from half strength at the farthest to full at the nearest.
+        int alpha = Math.round(255 * Math.min(1f, 0.15f + 0.51f * lightScale));
+        halo.setAlpha(alpha);
+        heart.setAlpha(alpha);
+        // The halo trails the heart towards the vanishing point, as if it lay a little deeper.
+        float haloX = GlowMotion.CENTRE_X + (lightX - GlowMotion.CENTRE_X) * 0.75f;
+        float haloY = GlowMotion.CENTRE_Y + (lightY - GlowMotion.CENTRE_Y) * 0.75f;
+        drawLight(canvas, b, haloX, haloY, 0.56f * lightScale, halo);
+        drawLight(canvas, b, lightX, lightY, 0.2f * lightScale, heart);
+    }
+
+    /** One round light. The canvas moves and scales, not the gradient: a new shader every frame would be garbage. */
+    private static void drawLight(Canvas canvas, Rect b, float x, float y, float radius, Paint paint) {
         canvas.save();
-        canvas.translate(dx, dy);
-        canvas.drawRect(b.left - dx, b.top - dy, b.right - dx, b.bottom - dy, paint);
+        canvas.translate(b.left + x * b.width(), b.top + y * b.height());
+        canvas.scale(radius * b.width(), radius * b.width());
+        canvas.drawRect(-1, -1, 1, 1, paint);
         canvas.restore();
     }
 

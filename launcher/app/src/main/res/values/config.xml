@@ -577,8 +577,8 @@
          press, which a slow GPU such as the Mali-G52 cannot keep up with. Can also be set with "glow_snap" in a
          theme's config.json. -->
     <bool name="glow_snap">true</bool>
-    <!-- The radial glow slowly wanders over the screen: the seconds it takes to cross and come back, 0 = it stays
-         put (the default), at most 600. It moves only while Home is in front, and not with animations off or
+    <!-- The radial glow becomes a point of light flying through a space behind the screen, nearer and farther, now
+         idling and now darting off: the seconds a round takes on average, 0 = it stays put (the default), at most 600. It moves only while Home is in front, and not with animations off or
          reduced_motion on. Every step repaints the whole screen, so leave it at 0 on a slow GPU. Can also be set
          with "glow_drift" in a theme's config.json. -->
     <integer name="glow_drift">45</integer>

@@ -180,8 +180,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean glowSnap;
     /** Seconds per loop of the drifting glow, 0 = still (glow_drift). */
     private int glowDrift;
-    /** Loops drifted so far; kept while Home is away, so the glow carries on from where it was. */
-    private double glowLoops;
+    /** Kept while Home is away, so the glow carries on from where it was. */
+    private final GlowMotion glowMotion = new GlowMotion(new java.util.Random());
     private long glowDriftAt;
     private boolean heroShown;
     private boolean animations;
@@ -2300,8 +2300,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     /**
-     * Each step repaints the whole screen, so the glow moves at 30 steps a second rather than every frame: it is
-     * soft and covers about a pixel a step, and the difference does not show.
+     * Each step repaints the whole screen, so the glow moves at 30 steps a second while it idles, where the
+     * difference does not show, and at every frame only while it darts.
      */
     private static final long GLOW_DRIFT_STEP_MS = 33;
 
@@ -2310,12 +2310,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         public void run() {
             long now = SystemClock.uptimeMillis();
             // A late step (Home busy starting) moves on by a step or so, never by a visible jump.
-            glowLoops += Math.min(100, now - glowDriftAt) / (glowDrift * 1000.0);
+            glowMotion.advance(Math.min(100, now - glowDriftAt) / 1000.0, glowDrift);
             glowDriftAt = now;
             if (ambient.getAlpha() > 0f && ambient.getBackground() instanceof GlowDrawable) {
-                ((GlowDrawable) ambient.getBackground()).setDrift(glowLoops);
+                ((GlowDrawable) ambient.getBackground()).setLight(glowMotion);
             }
-            handler.postDelayed(this, GLOW_DRIFT_STEP_MS);
+            handler.postDelayed(this, glowMotion.pace() > 0.7 ? GLOW_DRIFT_STEP_MS / 2 : GLOW_DRIFT_STEP_MS);
         }
     };
 

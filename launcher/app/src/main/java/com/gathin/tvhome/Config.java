@@ -139,7 +139,7 @@ final class Config {
     final boolean backOpensClock;
     /** The ambient glow takes a new app's colour in one frame instead of dipping and fading (config.xml / theme glow_snap). */
     final boolean glowSnap;
-    /** Seconds the radial glow takes to drift across the screen and back, 0 = it stays put (config.xml / theme glow_drift). */
+    /** Seconds a round of the drifting radial glow takes on average, 0 = it stays put (config.xml / theme glow_drift). */
     final int glowDrift;
     /** The remote's Settings button clears the TV Settings task before opening it (config.xml / theme settings_key_clear_task). */
     final boolean settingsKeyClearTask;
