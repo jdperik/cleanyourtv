@@ -581,7 +581,7 @@
          put (the default), at most 600. It moves only while Home is in front, and not with animations off or
          reduced_motion on. Every step repaints the whole screen, so leave it at 0 on a slow GPU. Can also be set
          with "glow_drift" in a theme's config.json. -->
-    <integer name="glow_drift">0</integer>
+    <integer name="glow_drift">45</integer>
     <!-- The focus highlight glows in the focused app's colour on every tile, as the cinematic shelf does for the
          dock, without cinematic_home. Can also be set with "app_glow": true in a theme's config.json. -->
     <bool name="app_glow">false</bool>
